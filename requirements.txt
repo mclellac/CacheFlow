@@ -1,3 +1,3 @@
-requests
-dnspython
-PyYAML
+requests>=2.34.2
+dnspython>=2.9.2
+PyYAML>=6.0.4

@@ -3,10 +3,11 @@ This module handles the application preferences, including the PreferencesWindow
 and configuration management via GSettings.
 """
 
+import ipaddress
 import logging
 from typing import Optional, List, Dict, Any, Union
 
-from gi.repository import Gtk, Adw, Gio, GObject, Gdk, GLib
+from gi.repository import Gtk, Adw, Gio, GObject, Gdk, GLib, Pango
 
 from .layer_widgets import LayerRow
 from ..export.exporters import ConfigExporter
@@ -48,8 +49,8 @@ def rgba_to_setting(
     return None
 
 
-@Gtk.Template(filename="src/ui/add_config_dialog.ui")
-class AddConfigDialog(Adw.Window):
+@Gtk.Template(resource_path="/com/github/mclellac/CacheFlow/ui/add_config_dialog.ui")
+class AddConfigDialog(Adw.Dialog):
     """Dialog to add a new domain configuration."""
 
     __gtype_name__ = "AddConfigDialog"
@@ -58,30 +59,35 @@ class AddConfigDialog(Adw.Window):
     add_btn = Gtk.Template.Child()
     cancel_btn = Gtk.Template.Child()
 
-    def __init__(self, parent_window: Gtk.Window, on_add_callback: Any):
-        super().__init__(transient_for=parent_window)
+    def __init__(self, on_add_callback: Any):
+        """Initialize the AddConfigDialog.
+
+        Args:
+            on_add_callback: Callback invoked with the entered domain name.
+        """
+        super().__init__()
         self.on_add = on_add_callback
         self.add_btn.connect("clicked", self.on_add_clicked)
+        self.domain_name_entry.connect("entry-activated", self.on_add_clicked)
         self.cancel_btn.connect("clicked", lambda *_: self.close())
 
-    def on_add_clicked(self, _btn: Gtk.Button) -> None:
-        """Callback when Add is clicked."""
-        domain = self.domain_name_entry.get_text()
+    def on_add_clicked(self, _widget: Gtk.Widget) -> None:
+        """Callback when Add is clicked or Enter is pressed."""
+        domain = self.domain_name_entry.get_text().strip()
         if domain:
             self.on_add(domain)
             self.close()
 
 
-@Gtk.Template(filename="src/ui/preferences.ui")
-class PreferencesWindow(Adw.PreferencesWindow):
-    """
-    A singleton window for managing application preferences and layer configurations.
-    """
+@Gtk.Template(resource_path="/com/github/mclellac/CacheFlow/ui/preferences.ui")
+class PreferencesWindow(Adw.PreferencesDialog):
+    """Dialog for managing application preferences and layer configurations."""
 
     __gtype_name__ = "PreferencesWindow"
 
-    theme_row = Gtk.Template.Child()
+    theme_toggle_group = Gtk.Template.Child()
     ssl_row = Gtk.Template.Child()
+    user_agent_row = Gtk.Template.Child()
     dns_row = Gtk.Template.Child()
     font_button = Gtk.Template.Child()
 
@@ -101,9 +107,9 @@ class PreferencesWindow(Adw.PreferencesWindow):
     import_row = Gtk.Template.Child()
 
     def __init__(self, **kwargs: Any):
+        """Initialize the preferences dialog."""
         super().__init__(**kwargs)
         log.debug("PreferencesWindow initializing.")
-        self.set_destroy_with_parent(True)
         self.settings = Gio.Settings.new("com.github.mclellac.CacheFlow")
         self.config_manager = ConfigManager(self.settings)
         self.exporter = ConfigExporter(self)
@@ -113,17 +119,28 @@ class PreferencesWindow(Adw.PreferencesWindow):
         self.config_ids: List[str] = []
 
         self.settings.bind(
-            "dns-servers", self.dns_row, "text", Gio.SettingsBindFlags.DEFAULT
+            "user-agent",
+            self.user_agent_row,
+            "text",
+            Gio.SettingsBindFlags.DEFAULT,
         )
+        self.dns_row.set_text(self.settings.get_string("dns-servers"))
+        self.dns_row.connect("apply", self.on_dns_apply)
         self.settings.bind(
             "verify-ssl", self.ssl_row, "active", Gio.SettingsBindFlags.DEFAULT
         )
 
-        self.theme_row.connect("notify::selected-item", self.on_theme_changed)
         self.load_theme()
+        self.theme_toggle_group.connect(
+            "notify::active-name", self.on_theme_changed
+        )
 
-        self.font_button.set_font(self.settings.get_string("node-font"))
-        self.font_button.connect("font-set", self.on_font_set)
+        node_font = self.settings.get_string("node-font")
+        if node_font:
+            self.font_button.set_font_desc(
+                Pango.FontDescription.from_string(node_font)
+            )
+        self.font_button.connect("notify::font-desc", self.on_font_set)
 
         # Setup Config Selector
         self.config_model = Gtk.StringList()
@@ -152,41 +169,53 @@ class PreferencesWindow(Adw.PreferencesWindow):
         self._loading = False
 
         self.connect(
-            "close-request",
-            lambda win: log.debug("PreferencesWindow close requested."),
+            "closed",
+            lambda _dlg: log.debug("PreferencesWindow closed."),
         )
 
     def load_theme(self) -> None:
         """Loads the current theme setting."""
         log.debug("Loading and applying theme preference.")
         theme = self.settings.get_string("theme")
-        if theme == "light":
-            self.theme_row.set_selected(1)
-        elif theme == "dark":
-            self.theme_row.set_selected(2)
+        if theme in ("system", "light", "dark"):
+            self.theme_toggle_group.set_active_name(theme)
         else:
-            self.theme_row.set_selected(0)
+            self.theme_toggle_group.set_active_name("system")
 
-    def on_theme_changed(self, row: Adw.ActionRow, _param: GObject.ParamSpec) -> None:
-        """Callback when the theme selection changes."""
-        log.info("Theme changed to index %d.", row.get_selected())
-        selected = row.get_selected()
+    def on_theme_changed(
+        self, toggle_group: Adw.ToggleGroup, _param: GObject.ParamSpec
+    ) -> None:
+        """Callback when the theme selection changes.
+
+        Args:
+            toggle_group: The Adw.ToggleGroup emitting the signal.
+            _param: The GObject.ParamSpec for active-name.
+        """
+        theme = toggle_group.get_active_name() or "system"
+        log.info("Theme changed to %s.", theme)
         style_manager = Adw.StyleManager.get_default()
-        if selected == 1:
-            self.settings.set_string("theme", "light")
+        self.settings.set_string("theme", theme)
+        if theme == "light":
             style_manager.set_color_scheme(Adw.ColorScheme.FORCE_LIGHT)
-        elif selected == 2:
-            self.settings.set_string("theme", "dark")
+        elif theme == "dark":
             style_manager.set_color_scheme(Adw.ColorScheme.FORCE_DARK)
         else:
-            self.settings.set_string("theme", "system")
             style_manager.set_color_scheme(Adw.ColorScheme.DEFAULT)
 
-    def on_font_set(self, button: Gtk.FontButton) -> None:
-        """Callback when the node font changes."""
-        log.info("Node font changed.")
-        font_string = button.get_font()
-        self.settings.set_string("node-font", font_string)
+    def on_font_set(
+        self, button: Gtk.FontDialogButton, _param: GObject.ParamSpec
+    ) -> None:
+        """Callback when the node font changes.
+
+        Args:
+            button: The Gtk.FontDialogButton emitting the signal.
+            _param: The GObject.ParamSpec for font-desc.
+        """
+        font_desc = button.get_font_desc()
+        if font_desc:
+            font_string = font_desc.to_string()
+            log.info("Node font changed to %s.", font_string)
+            self.settings.set_string("node-font", font_string)
 
     def refresh_config_list(self) -> None:
         """Refreshes the config selector model."""
@@ -440,8 +469,8 @@ class PreferencesWindow(Adw.PreferencesWindow):
 
     def on_add_config(self, _btn: Gtk.Button) -> None:
         """Adds a new configuration."""
-        dialog = AddConfigDialog(self, self.do_add_config)
-        dialog.present()
+        dialog = AddConfigDialog(self.do_add_config)
+        dialog.present(self)
 
     def do_add_config(self, domain: str) -> None:
         """Actually adds the config after dialog confirms."""
@@ -469,14 +498,79 @@ class PreferencesWindow(Adw.PreferencesWindow):
         self.settings.set_string("active-config-id", new_id)
         self.refresh_config_list()
 
+    def on_dns_apply(self, entry_row: Adw.EntryRow) -> None:
+        """Validates and saves comma-separated DNS server IP addresses.
+
+        Args:
+            entry_row: The Adw.EntryRow emitting the apply signal.
+        """
+        raw_text = entry_row.get_text().strip()
+        if not raw_text:
+            self.settings.set_string("dns-servers", "")
+            self.add_toast(Adw.Toast.new("Using system default DNS servers."))
+            return
+
+        servers = [s.strip() for s in raw_text.split(",") if s.strip()]
+        invalid = []
+        for server in servers:
+            try:
+                ipaddress.ip_address(server)
+            except ValueError:
+                invalid.append(server)
+
+        if invalid:
+            self.add_toast(
+                Adw.Toast.new(
+                    f"Invalid DNS IP address: {', '.join(invalid)}"
+                )
+            )
+            return
+
+        normalized = ", ".join(servers)
+        self.settings.set_string("dns-servers", normalized)
+        entry_row.set_text(normalized)
+        self.add_toast(Adw.Toast.new("DNS servers saved."))
+
     def on_delete_config(self, _btn: Gtk.Button) -> None:
-        """Deletes the current configuration."""
+        """Prompts for confirmation before deleting the current configuration.
+
+        Args:
+            _btn: The button that emitted the clicked signal.
+        """
         if not self.current_config_id:
             return
 
+        config = self.config_manager.get_configuration(self.current_config_id)
+        name = config.get("name", "this configuration") if config else "this configuration"
+
+        dialog = Adw.AlertDialog.new(
+            f"Delete “{name}”?",
+            "This will permanently remove the domain configuration and all of its layers.",
+        )
+        dialog.add_response("cancel", "Cancel")
+        dialog.add_response("delete", "Delete")
+        dialog.set_response_appearance(
+            "delete", Adw.ResponseAppearance.DESTRUCTIVE
+        )
+        dialog.set_default_response("cancel")
+        dialog.set_close_response("cancel")
+        dialog.connect("response", self._on_delete_config_response)
+        dialog.present(self)
+
+    def _on_delete_config_response(
+        self, _dialog: Adw.AlertDialog, response: str
+    ) -> None:
+        """Handles confirmation response for deleting a configuration.
+
+        Args:
+            _dialog: The confirmation dialog.
+            response: The selected response identifier.
+        """
+        if response != "delete" or not self.current_config_id:
+            return
         self.config_manager.delete_configuration(self.current_config_id)
-        # The refresh will pick a new one or default
         self.refresh_config_list()
+        self.add_toast(Adw.Toast.new("Configuration deleted."))
 
     def _create_default_layer(self, layer_type: str) -> Dict[str, Any]:
         """Creates a default layer configuration."""

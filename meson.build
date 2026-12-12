@@ -8,11 +8,11 @@ i18n = import('i18n')
 gnome = import('gnome')
 python = import('python')
 
-libadwaita_dep = dependency('libadwaita-1', version: '>= 1.2')
+libadwaita_dep = dependency('libadwaita-1', version: '>= 1.9.0')
 
 deps = [
-  dependency('gio-2.0', version: '>= 2.62'),
-  dependency('gtk4', version: '>= 4.8'),
+  dependency('gio-2.0', version: '>= 2.88.0'),
+  dependency('gtk4', version: '>= 4.22.0'),
   libadwaita_dep
 ]
 

@@ -2,51 +2,52 @@
 Unit tests for the error handler module.
 """
 
-import pytest
+import unittest
 import dns.exception
 import requests.exceptions
 from src.ui.error_handler import get_user_friendly_error
 
 
-def test_get_user_friendly_error_connection_refused():
-    """Test mapping of connection refused error."""
-    # Simulate a connection refused error message
-    err = requests.exceptions.ConnectionError(
-        "Connection refused by localhost"
-    )
-    title, msg = get_user_friendly_error(err)
-    assert title == "Connection Failed"
-    assert "Could not connect" in msg
+class TestErrorHandler(unittest.TestCase):
+    """Tests for user-friendly error message mapping."""
+
+    def test_get_user_friendly_error_connection_refused(self):
+        """Test mapping of connection refused error."""
+        err = requests.exceptions.ConnectionError(
+            "Connection refused by localhost"
+        )
+        title, msg = get_user_friendly_error(err)
+        self.assertEqual(title, "Connection Failed")
+        self.assertIn("Could not connect", msg)
+
+    def test_get_user_friendly_error_dns(self):
+        """Test mapping of DNS error."""
+        err = dns.exception.DNSException("The DNS query name does not exist")
+        title, msg = get_user_friendly_error(err)
+        self.assertEqual(title, "DNS Error")
+        self.assertIn("Could not resolve", msg)
+
+    def test_get_user_friendly_error_timeout(self):
+        """Test mapping of timeout error."""
+        err = requests.exceptions.Timeout("Read timed out")
+        title, msg = get_user_friendly_error(err)
+        self.assertEqual(title, "Connection Timed Out")
+        self.assertIn("timed out", msg)
+
+    def test_get_user_friendly_error_ssl(self):
+        """Test mapping of SSL error."""
+        err = requests.exceptions.SSLError("certificate verify failed")
+        title, msg = get_user_friendly_error(err)
+        self.assertEqual(title, "SSL/TLS Error")
+        self.assertIn("security error", msg)
+
+    def test_get_user_friendly_error_generic(self):
+        """Test fallback for generic error."""
+        err = Exception("Something weird happened")
+        title, msg = get_user_friendly_error(err)
+        self.assertEqual(title, "Unexpected Error")
+        self.assertIn("Something weird happened", msg)
 
 
-def test_get_user_friendly_error_dns():
-    """Test mapping of DNS error."""
-    err = dns.exception.DNSException("The DNS query name does not exist")
-    # Our simple check looks for "DNS" in the message or type
-    title, msg = get_user_friendly_error(err)
-    assert title == "DNS Error"
-    assert "Could not resolve" in msg
-
-
-def test_get_user_friendly_error_timeout():
-    """Test mapping of timeout error."""
-    err = requests.exceptions.Timeout("Read timed out")
-    title, msg = get_user_friendly_error(err)
-    assert title == "Connection Timed Out"
-    assert "timed out" in msg
-
-
-def test_get_user_friendly_error_ssl():
-    """Test mapping of SSL error."""
-    err = requests.exceptions.SSLError("certificate verify failed")
-    title, msg = get_user_friendly_error(err)
-    assert title == "SSL/TLS Error"
-    assert "security error" in msg
-
-
-def test_get_user_friendly_error_generic():
-    """Test fallback for generic error."""
-    err = Exception("Something weird happened")
-    title, msg = get_user_friendly_error(err)
-    assert title == "Unexpected Error"
-    assert "Something weird happened" in msg
+if __name__ == "__main__":
+    unittest.main()

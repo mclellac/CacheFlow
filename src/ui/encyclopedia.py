@@ -11,9 +11,9 @@ from .ui_utils import create_header_list_factory
 log = logging.getLogger(__name__)
 
 @Gtk.Template(resource_path="/com/github/mclellac/CacheFlow/ui/encyclopedia.ui")
-class Encyclopedia(Adw.Window):
+class Encyclopedia(Adw.Dialog):
     """
-    A window to display definitions for all known HTTP headers.
+    A dialog to display definitions for all known HTTP headers.
     """
     __gtype_name__ = "Encyclopedia"
 

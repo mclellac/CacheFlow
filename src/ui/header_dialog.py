@@ -24,6 +24,7 @@ class HeaderDialog(Adw.ApplicationWindow):
 
     __gtype_name__ = "HeaderDialog"
 
+    toast_overlay = Gtk.Template.Child()
     column_view = Gtk.Template.Child()
     column_key = Gtk.Template.Child()
     column_value = Gtk.Template.Child()
@@ -32,6 +33,9 @@ class HeaderDialog(Adw.ApplicationWindow):
     window_title = Gtk.Template.Child()
     stack = Gtk.Template.Child()
     analyze_button = Gtk.Template.Child()
+    copy_all_button = Gtk.Template.Child()
+    direction_toggle = Gtk.Template.Child()
+    change_filter_toggle = Gtk.Template.Child()
 
     __gsignals__ = {
         "analyze-clicked": (GObject.SignalFlags.RUN_FIRST, None, ()),
@@ -49,8 +53,12 @@ class HeaderDialog(Adw.ApplicationWindow):
         super().__init__(**kwargs)
         self._clipboard_provider = None
         self.node_data = node_data
+        self._raw_response_headers = list(headers)
+        self._active_direction = "response"
+        self._active_change_filter = "ALL"
 
         self.analyze_button.connect("clicked", self._on_analyze_clicked)
+        self.copy_all_button.connect("clicked", self._on_copy_all_clicked)
 
         if heading and heading != "Headers":
             title_text = f"Headers for {heading}"
@@ -59,29 +67,66 @@ class HeaderDialog(Adw.ApplicationWindow):
             self.window_title.set_title(title_text)
 
         self.model = Gio.ListStore(item_type=HeaderItem)
+        self._populate_model()
+
+        self.filter = Gtk.CustomFilter.new(self._filter_func)
+        self.filter_model = Gtk.FilterListModel(
+            model=self.model, filter=self.filter
+        )
+        self.filter_model.connect("items-changed", self._on_items_changed)
+        self.selection_model = Gtk.MultiSelection(model=self.filter_model)
+        self.column_view.set_model(self.selection_model)
+
+        self._setup_factories()
+        self._setup_context_menu()
+
+        self.direction_toggle.set_active_name("response")
+        self.change_filter_toggle.set_active_name("ALL")
+        self.direction_toggle.connect(
+            "notify::active-name", self._on_direction_changed
+        )
+        self.change_filter_toggle.connect(
+            "notify::active-name", self._on_change_filter_changed
+        )
+        self.search_entry.connect("search-changed", self._on_search_changed)
+        self._on_items_changed(self.filter_model, 0, 0, 0)
+
+    def _populate_model(self):
+        """Populates the list store based on the active direction (response/request)."""
+        self.model.remove_all()
         headers_to_split = ["x-akamai-session-info", "content-security-policy"]
 
-        if node_data:
-            if node_data.tls_version:
+        if self._active_direction == "request":
+            req_headers = (
+                getattr(self.node_data, "request_headers", None) or {}
+            )
+            for header, value in req_headers.items():
+                self.model.append(
+                    HeaderItem(str(header), str(value), "UNCHANGED", "Sent Request")
+                )
+            return
+
+        if self.node_data:
+            if self.node_data.tls_version:
                 self.model.append(
                     HeaderItem(
                         "TLS Version",
-                        node_data.tls_version,
+                        self.node_data.tls_version,
                         "UNCHANGED",
                         "Connection Detail",
                     )
                 )
-            if node_data.cipher_suite:
+            if self.node_data.cipher_suite:
                 self.model.append(
                     HeaderItem(
                         "Cipher Suite",
-                        node_data.cipher_suite,
+                        self.node_data.cipher_suite,
                         "UNCHANGED",
                         "Connection Detail",
                     )
                 )
 
-        for header, value, change_type, note in headers:
+        for header, value, change_type, note in self._raw_response_headers:
             if header.lower() in headers_to_split and ";" in value:
                 parts = [p.strip() for p in value.split(";") if p.strip()]
                 if not parts:
@@ -98,18 +143,19 @@ class HeaderDialog(Adw.ApplicationWindow):
             else:
                 self.model.append(HeaderItem(header, value, change_type, note))
 
-        self.filter = Gtk.CustomFilter.new(self._filter_func)
-        self.filter_model = Gtk.FilterListModel(
-            model=self.model, filter=self.filter
-        )
-        self.filter_model.connect("items-changed", self._on_items_changed)
-        self.selection_model = Gtk.MultiSelection(model=self.filter_model)
-        self.column_view.set_model(self.selection_model)
+    def _on_direction_changed(self, toggle_group, _param):
+        """Switches between Response and Request headers."""
+        self._active_direction = toggle_group.get_active_name() or "response"
+        is_response = self._active_direction == "response"
+        self.change_filter_toggle.set_visible(is_response)
+        self._populate_model()
+        self.filter.changed(Gtk.FilterChange.DIFFERENT)
+        self._on_items_changed(self.filter_model, 0, 0, 0)
 
-        self._setup_factories()
-        self._setup_context_menu()
-
-        self.search_entry.connect("search-changed", self._on_search_changed)
+    def _on_change_filter_changed(self, toggle_group, _param):
+        """Filters headers by change type."""
+        self._active_change_filter = toggle_group.get_active_name() or "ALL"
+        self.filter.changed(Gtk.FilterChange.DIFFERENT)
 
     def _on_items_changed(self, _model, _position, _removed, _added):
         """Handles the items-changed signal from the filter model."""
@@ -119,7 +165,14 @@ class HeaderDialog(Adw.ApplicationWindow):
             self.stack.set_visible_child_name("list")
 
     def _filter_func(self, item, _user_data=None):
-        """Filters the headers based on the search query."""
+        """Filters the headers based on the search query and change type."""
+        if (
+            self._active_direction == "response"
+            and self._active_change_filter != "ALL"
+            and item.change_type != self._active_change_filter
+        ):
+            return False
+
         query = self.search_entry.get_text().lower()
         if not query:
             return True
@@ -152,16 +205,11 @@ class HeaderDialog(Adw.ApplicationWindow):
 
     def _on_factory_setup_key(self, _factory, item):
         """Sets up the widget for the key column."""
-        builder = Gtk.Builder()
-        builder.add_from_resource(
-            "/com/github/mclellac/CacheFlow/ui/column_item_label.ui"
+        builder = Gtk.Builder.new_from_resource(
+            "/com/github/mclellac/CacheFlow/ui/column_item_key.ui"
         )
-        label = builder.get_object("label")
-
-        # Wrap in a box to act as a parent for the popover
-        box = Gtk.Box()
-        box.append(label)
-        box._label = label  # Helper to access label in bind
+        box = builder.get_object("box")
+        box._label = builder.get_object("label")
 
         gesture = Gtk.GestureClick()
         gesture.connect("released", self._on_header_clicked)
@@ -291,6 +339,39 @@ class HeaderDialog(Adw.ApplicationWindow):
         """Handles the clicked signal from the analyze button."""
         self.emit("analyze-clicked")
 
+    def _copy_lines_to_clipboard(self, lines):
+        """Copies header lines to the clipboard and displays a toast.
+
+        Args:
+            lines: List of formatted header strings to copy.
+        """
+        if not lines:
+            return
+        text_to_copy = "\n".join(lines)
+        self._clipboard_provider = Gdk.ContentProvider.new_for_value(
+            text_to_copy
+        )
+        clipboard = self.get_clipboard()
+        clipboard.set_content(self._clipboard_provider)
+        count = len(lines)
+        self.toast_overlay.add_toast(
+            Adw.Toast.new(
+                f"Copied {count} header{'s' if count != 1 else ''} to clipboard."
+            )
+        )
+
+    def _on_copy_all_clicked(self, _button):
+        """Copies all currently visible (filtered) headers to the clipboard."""
+        lines = []
+        n_items = self.filter_model.get_n_items()
+        for i in range(n_items):
+            item = self.filter_model.get_item(i)
+            if item and item.key:
+                lines.append(f"{item.key}: {item.value}")
+            elif item and item.value:
+                lines.append(item.value)
+        self._copy_lines_to_clipboard(lines)
+
     def _on_copy_activated(self, _action, _param):
         """Handles the copy action."""
         log.debug("Copy action activated.")
@@ -301,21 +382,13 @@ class HeaderDialog(Adw.ApplicationWindow):
 
         clipboard_text = []
 
-        n_items = self.model.get_n_items()
+        n_items = self.filter_model.get_n_items()
         for i in range(n_items):
             if self.selection_model.is_selected(i):
-                item = self.model.get_item(i)
-                if item.key:
+                item = self.filter_model.get_item(i)
+                if item and item.key:
                     clipboard_text.append(f"{item.key}: {item.value}")
+                elif item and item.value:
+                    clipboard_text.append(item.value)
 
-        if not clipboard_text:
-            return
-
-        text_to_copy = "\n".join(clipboard_text)
-        log.debug("Attempting to copy text to clipboard: '%s'", text_to_copy)
-        self._clipboard_provider = Gdk.ContentProvider.new_for_value(
-            text_to_copy
-        )
-        clipboard = self.get_clipboard()
-        clipboard.set_content(self._clipboard_provider)
-        log.debug("Clipboard content set.")
+        self._copy_lines_to_clipboard(clipboard_text)

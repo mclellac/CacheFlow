@@ -79,7 +79,7 @@ class BaseEntryRow(ConfigRowMixin, Adw.PreferencesRow):
         return [entry.get_text() for entry in self.entries]
 
 
-@Gtk.Template(filename="src/ui/header_row.ui")
+@Gtk.Template(resource_path="/com/github/mclellac/CacheFlow/ui/header_row.ui")
 class HeaderRow(BaseEntryRow):
     """Row for editing a single header key-value pair."""
 
@@ -95,7 +95,7 @@ class HeaderRow(BaseEntryRow):
         self.setup_entries([key, value])
 
 
-@Gtk.Template(filename="src/ui/override_row.ui")
+@Gtk.Template(resource_path="/com/github/mclellac/CacheFlow/ui/override_row.ui")
 class OverrideRow(BaseEntryRow):
     """Row for editing a host override."""
 
@@ -111,7 +111,7 @@ class OverrideRow(BaseEntryRow):
         self.setup_entries([pattern, host])
 
 
-@Gtk.Template(filename="src/ui/path_match_row.ui")
+@Gtk.Template(resource_path="/com/github/mclellac/CacheFlow/ui/path_match_row.ui")
 class PathMatchRow(BaseEntryRow):
     """Row for editing a path match pattern."""
 
@@ -197,7 +197,7 @@ class PathMatchRow(BaseEntryRow):
         return [val]
 
 
-@Gtk.Template(filename="src/ui/domain_match_row.ui")
+@Gtk.Template(resource_path="/com/github/mclellac/CacheFlow/ui/domain_match_row.ui")
 class DomainMatchRow(BaseEntryRow):
     """Row for editing a domain match pattern."""
 
@@ -212,7 +212,7 @@ class DomainMatchRow(BaseEntryRow):
         self.setup_entries([pattern])
 
 
-@Gtk.Template(filename="src/ui/node_row.ui")
+@Gtk.Template(resource_path="/com/github/mclellac/CacheFlow/ui/node_row.ui")
 class NodeRow(ConfigRowMixin, Adw.ExpanderRow):
     """Row for editing a sibling node (Proxy/Backend)."""
 
@@ -250,8 +250,8 @@ class NodeRow(ConfigRowMixin, Adw.ExpanderRow):
         self.match_header_entry.connect("notify::text", self.notify_change)
         self.match_value_entry.connect("notify::text", self.notify_change)
         self.provider_row.connect("notify::selected", self.notify_change)
-        self.header_color_button.connect("color-set", self.notify_change)
-        self.body_color_button.connect("color-set", self.notify_change)
+        self.header_color_button.connect("notify::rgba", self.notify_change)
+        self.body_color_button.connect("notify::rgba", self.notify_change)
 
         self._update_visibility()
 
@@ -349,7 +349,7 @@ class NodeRow(ConfigRowMixin, Adw.ExpanderRow):
         return data
 
 
-@Gtk.Template(filename="src/ui/origin_rule_row.ui")
+@Gtk.Template(resource_path="/com/github/mclellac/CacheFlow/ui/origin_rule_row.ui")
 class OriginRuleRow(ConfigRowMixin, Adw.ExpanderRow):
     """Row for editing a backend destination and its associated path matches."""
 
@@ -528,7 +528,7 @@ class RowListManager:
             self.remove_row(row)
 
 
-@Gtk.Template(filename="src/ui/layer_row.ui")
+@Gtk.Template(resource_path="/com/github/mclellac/CacheFlow/ui/layer_row.ui")
 class LayerRow(Adw.PreferencesGroup):
     """
     Base class for configuration layer rows.
@@ -662,7 +662,7 @@ class LayerRow(Adw.PreferencesGroup):
             self.removed_text_color_button,
             self.modified_text_color_button,
         ]:
-            btn.connect("color-set", self.on_changed)
+            btn.connect("notify::rgba", self.on_changed)
 
         self.add_header_btn.connect("clicked", self.on_add_header)
         self.add_override_btn.connect("clicked", self.on_add_override)
@@ -1017,39 +1017,40 @@ class LayerRow(Adw.PreferencesGroup):
         )
 
     def on_preset_clicked(self, btn):
-        """Shows the preset selection popover."""
-        popover = Gtk.Popover()
+        """Shows the preset selection popover.
+
+        Args:
+            btn: The button widget that triggered the popover.
+        """
+        builder = Gtk.Builder.new_from_resource(
+            "/com/github/mclellac/CacheFlow/ui/preset_popover.ui"
+        )
+        popover = builder.get_object("popover")
         popover.set_parent(btn)
 
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-        box.set_margin_top(6)
-        box.set_margin_bottom(6)
-        box.set_margin_start(6)
-        box.set_margin_end(6)
+        title_label = builder.get_object("title_label")
+        empty_label = builder.get_object("empty_label")
+        presets_list = builder.get_object("presets_list")
 
-        # Get current available providers
         if not hasattr(self, "current_providers") or not self.current_providers:
-            label = Gtk.Label(label="No presets available.")
-            box.append(label)
+            title_label.set_visible(False)
+            presets_list.set_visible(False)
+            empty_label.set_visible(True)
         else:
-            label = Gtk.Label(label="Load Preset")
-            label.add_css_class("title-4")
-            box.append(label)
-
             for prov_cls in self.current_providers:
-                row = Adw.ActionRow(title=prov_cls.name)
-                row.set_activatable(True)
-                gesture = Gtk.GestureClick()
-                gesture.connect(
-                    "released",
-                    lambda g, n, x, y, name=prov_cls.name: self._apply_preset(
+                row_builder = Gtk.Builder.new_from_resource(
+                    "/com/github/mclellac/CacheFlow/ui/preset_popover_row.ui"
+                )
+                row = row_builder.get_object("row")
+                row.set_title(prov_cls.name)
+                row.connect(
+                    "activated",
+                    lambda _r, name=prov_cls.name: self._apply_preset(
                         name, popover
                     ),
                 )
-                row.add_controller(gesture)
-                box.append(row)
+                presets_list.append(row)
 
-        popover.set_child(box)
         popover.popup()
 
     def _apply_preset(self, provider_name, popover):

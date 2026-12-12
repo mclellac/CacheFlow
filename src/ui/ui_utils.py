@@ -7,63 +7,52 @@ from ..analysis import knowledge
 
 
 def show_header_popover(parent_widget, header_key):
-    """
-    Shows a popover with header information (ELI5).
+    """Shows a popover with header information (ELI5).
+
+    Args:
+        parent_widget: The widget to attach the popover to.
+        header_key: The HTTP header name to explain.
     """
     info = knowledge.get_header_info(header_key)
 
-    popover = Gtk.Popover()
+    builder = Gtk.Builder.new_from_resource(
+        "/com/github/mclellac/CacheFlow/ui/header_popover.ui"
+    )
+    popover = builder.get_object("popover")
     popover.set_parent(parent_widget)
 
-    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-    box.set_margin_top(12)
-    box.set_margin_bottom(12)
-    box.set_margin_start(12)
-    box.set_margin_end(12)
+    escaped_key = GLib.markup_escape_text(str(header_key))
+    title = builder.get_object("title_label")
+    title.set_markup(f"<b>{escaped_key}</b>")
 
-    title = Gtk.Label(label=f"<b>{header_key}</b>", use_markup=True)
-    title.add_css_class("title-4")
-    title.set_xalign(0)
-    box.append(title)
+    desc = builder.get_object("desc_label")
+    desc.set_text(info.description)
 
-    desc = Gtk.Label(
-        label=info.description, wrap=True, max_width_chars=40
-    )
-    desc.set_xalign(0)
-    box.append(desc)
+    has_details = bool(info.meaning or info.impact or info.recommendation)
+    builder.get_object("details_separator").set_visible(has_details)
 
     if info.meaning:
-        box.append(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL))
-        meaning_label = Gtk.Label(
-            label=f"<b>Meaning:</b> {info.meaning}",
-            use_markup=True,
-            wrap=True,
-            max_width_chars=40,
-            xalign=0,
+        meaning_label = builder.get_object("meaning_label")
+        meaning_label.set_markup(
+            f"<b>Meaning:</b> {GLib.markup_escape_text(str(info.meaning))}"
         )
-        box.append(meaning_label)
+        meaning_label.set_visible(True)
 
     if info.impact:
-        impact_label = Gtk.Label(
-            label=f"<b>Impact:</b> {info.impact}",
-            use_markup=True,
-            wrap=True,
-            max_width_chars=40,
-            xalign=0,
+        impact_label = builder.get_object("impact_label")
+        impact_label.set_markup(
+            f"<b>Impact:</b> {GLib.markup_escape_text(str(info.impact))}"
         )
-        box.append(impact_label)
+        impact_label.set_visible(True)
 
     if info.recommendation:
-        rec_label = Gtk.Label(
-            label=f"<b>Recommendation:</b> {info.recommendation}",
-            use_markup=True,
-            wrap=True,
-            max_width_chars=40,
-            xalign=0,
+        rec_label = builder.get_object("recommendation_label")
+        rec_label.set_markup(
+            f"<b>Recommendation:</b> "
+            f"{GLib.markup_escape_text(str(info.recommendation))}"
         )
-        box.append(rec_label)
+        rec_label.set_visible(True)
 
-    popover.set_child(box)
     popover.popup()
 
 

@@ -1,96 +1,162 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <interface>
-  <requires lib="gtk" version="4.0"/>
-  <requires lib="adw" version="1.0"/>
+  <requires lib="gtk" version="4.22"/>
+  <requires lib="libadwaita" version="1.9"/>
   <template class="HeaderDialog" parent="AdwApplicationWindow">
     <property name="content">
-      <object class="AdwToolbarView">
-        <child type="top">
-          <object class="AdwHeaderBar">
-            <child type="title">
-              <object class="AdwWindowTitle" id="window_title">
-                <property name="title">Headers</property>
-              </object>
-            </child>
-            <child>
-              <object class="GtkSearchEntry" id="search_entry">
-                <property name="hexpand">True</property>
-                <property name="placeholder-text">Search Headers</property>
-              </object>
-            </child>
-            <child type="end">
-              <object class="GtkButton" id="analyze_button">
-                <property name="visible">True</property>
-                <property name="tooltip-text">Analyze Headers</property>
-                <child>
-                  <object class="AdwButtonContent">
-                    <property name="icon-name">system-search-symbolic</property>
-                    <property name="label">Analyze</property>
+      <object class="AdwToastOverlay" id="toast_overlay">
+        <child>
+          <object class="AdwToolbarView">
+            <child type="top">
+              <object class="AdwHeaderBar">
+                <child type="title">
+                  <object class="AdwWindowTitle" id="window_title">
+                    <property name="title">Headers</property>
                   </object>
                 </child>
-                <style>
-                  <class name="suggested-action"/>
-                </style>
-              </object>
-            </child>
-          </object>
-        </child>
-        <property name="content">
-          <object class="GtkStack" id="stack">
-            <child>
-              <object class="GtkStackPage">
-                <property name="name">list</property>
-                <property name="child">
-                  <object class="GtkScrolledWindow">
-                    <property name="hscrollbar-policy">never</property>
-                    <property name="vscrollbar-policy">automatic</property>
-                    <property name="margin-top">12</property>
-                    <property name="margin-bottom">12</property>
-                    <property name="margin-start">12</property>
-                    <property name="margin-end">12</property>
+                <child type="start">
+                  <object class="AdwToggleGroup" id="direction_toggle">
+                    <property name="valign">center</property>
                     <child>
-                      <object class="GtkColumnView" id="column_view">
-                        <property name="hexpand">True</property>
-                        <property name="vexpand">True</property>
-                        <property name="show-column-separators">True</property>
-                        <child>
-                          <object class="GtkColumnViewColumn" id="column_key">
-                            <property name="title">Header</property>
-                            <property name="expand">True</property>
-                          </object>
-                        </child>
-                        <child>
-                          <object class="GtkColumnViewColumn" id="column_value">
-                            <property name="title">Value</property>
-                            <property name="expand">True</property>
-                          </object>
-                        </child>
-                        <child>
-                          <object class="GtkColumnViewColumn" id="column_note">
-                            <property name="title">Note</property>
-                            <property name="expand">True</property>
-                          </object>
-                        </child>
+                      <object class="AdwToggle">
+                        <property name="name">response</property>
+                        <property name="label">Response</property>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="AdwToggle">
+                        <property name="name">request</property>
+                        <property name="label">Request</property>
                       </object>
                     </child>
                   </object>
-                </property>
-              </object>
-            </child>
-            <child>
-              <object class="GtkStackPage">
-                <property name="name">empty</property>
-                <property name="child">
-                  <object class="AdwStatusPage">
-                    <property name="title">No Headers Found</property>
-                    <property name="description">No headers matched your search.</property>
-                    <property name="icon-name">edit-find-symbolic</property>
+                </child>
+                <child type="end">
+                  <object class="GtkButton" id="analyze_button">
+                    <property name="visible">True</property>
+                    <property name="tooltip-text">Analyze Headers</property>
+                    <child>
+                      <object class="AdwButtonContent">
+                        <property name="icon-name">system-search-symbolic</property>
+                        <property name="label">Analyze</property>
+                      </object>
+                    </child>
+                    <style>
+                      <class name="suggested-action"/>
+                    </style>
                   </object>
-                </property>
+                </child>
+                <child type="end">
+                  <object class="GtkButton" id="copy_all_button">
+                    <property name="icon-name">edit-copy-symbolic</property>
+                    <property name="tooltip-text">Copy All Visible Headers</property>
+                  </object>
+                </child>
               </object>
             </child>
+            <child type="top">
+              <object class="GtkBox">
+                <property name="orientation">horizontal</property>
+                <property name="spacing">12</property>
+                <property name="margin-start">12</property>
+                <property name="margin-end">12</property>
+                <property name="margin-top">6</property>
+                <property name="margin-bottom">6</property>
+                <child>
+                  <object class="GtkSearchEntry" id="search_entry">
+                    <property name="hexpand">True</property>
+                    <property name="placeholder-text">Search Headers...</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="AdwToggleGroup" id="change_filter_toggle">
+                    <property name="valign">center</property>
+                    <child>
+                      <object class="AdwToggle">
+                        <property name="name">ALL</property>
+                        <property name="label">All</property>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="AdwToggle">
+                        <property name="name">ADDED</property>
+                        <property name="label">Added</property>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="AdwToggle">
+                        <property name="name">MODIFIED</property>
+                        <property name="label">Modified</property>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="AdwToggle">
+                        <property name="name">REMOVED</property>
+                        <property name="label">Removed</property>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <property name="content">
+              <object class="GtkStack" id="stack">
+                <child>
+                  <object class="GtkStackPage">
+                    <property name="name">list</property>
+                    <property name="child">
+                      <object class="GtkScrolledWindow">
+                        <property name="hscrollbar-policy">never</property>
+                        <property name="vscrollbar-policy">automatic</property>
+                        <property name="margin-top">6</property>
+                        <property name="margin-bottom">12</property>
+                        <property name="margin-start">12</property>
+                        <property name="margin-end">12</property>
+                        <child>
+                          <object class="GtkColumnView" id="column_view">
+                            <property name="hexpand">True</property>
+                            <property name="vexpand">True</property>
+                            <property name="show-column-separators">True</property>
+                            <child>
+                              <object class="GtkColumnViewColumn" id="column_key">
+                                <property name="title">Header</property>
+                                <property name="expand">True</property>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="GtkColumnViewColumn" id="column_value">
+                                <property name="title">Value</property>
+                                <property name="expand">True</property>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="GtkColumnViewColumn" id="column_note">
+                                <property name="title">Note</property>
+                                <property name="expand">True</property>
+                              </object>
+                            </child>
+                          </object>
+                        </child>
+                      </object>
+                    </property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkStackPage">
+                    <property name="name">empty</property>
+                    <property name="child">
+                      <object class="AdwStatusPage">
+                        <property name="title">No Headers Found</property>
+                        <property name="description">No headers matched your filter.</property>
+                        <property name="icon-name">edit-find-symbolic</property>
+                      </object>
+                    </property>
+                  </object>
+                </child>
+              </object>
+            </property>
           </object>
-        </property>
+        </child>
       </object>
     </property>
   </template>

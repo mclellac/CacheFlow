@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <interface>
-  <requires lib="gtk" version="4.0"/>
-  <requires lib="adw" version="1.0"/>
-  <template class="PreferencesWindow" parent="AdwPreferencesWindow">
+  <requires lib="gtk" version="4.22"/>
+  <requires lib="libadwaita" version="1.9"/>
+  <template class="PreferencesWindow" parent="AdwPreferencesDialog">
     <property name="title">Preferences</property>
 
     <!-- General Settings -->
@@ -16,18 +16,33 @@
           <object class="AdwPreferencesGroup">
             <property name="title">Appearance</property>
             <child>
-               <object class="AdwComboRow" id="theme_row">
-                 <property name="title">Theme</property>
-                 <property name="model">
-                   <object class="GtkStringList">
-                     <items>
-                       <item>System</item>
-                       <item>Light</item>
-                       <item>Dark</item>
-                     </items>
-                   </object>
-                 </property>
-               </object>
+              <object class="AdwActionRow" id="theme_row">
+                <property name="title">Theme</property>
+                <property name="subtitle">Choose the application color scheme</property>
+                <child type="suffix">
+                  <object class="AdwToggleGroup" id="theme_toggle_group">
+                    <property name="valign">center</property>
+                    <child>
+                      <object class="AdwToggle">
+                        <property name="name">system</property>
+                        <property name="label">System</property>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="AdwToggle">
+                        <property name="name">light</property>
+                        <property name="label">Light</property>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="AdwToggle">
+                        <property name="name">dark</property>
+                        <property name="label">Dark</property>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+              </object>
             </child>
           </object>
         </child>
@@ -41,9 +56,15 @@
                </object>
             </child>
             <child>
+               <object class="AdwEntryRow" id="user_agent_row">
+                 <property name="title">User-Agent</property>
+                 <property name="tooltip-text">HTTP User-Agent header sent with inspection requests</property>
+               </object>
+            </child>
+            <child>
                <object class="AdwEntryRow" id="dns_row">
                  <property name="title">DNS Servers</property>
-                 <property name="tooltip-text">Comma-separated list of DNS servers (e.g., 8.8.8.8, 1.1.1.1)</property>
+                 <property name="tooltip-text">Comma-separated list of DNS server IPs (e.g., 8.8.8.8, 1.1.1.1)</property>
                  <property name="show-apply-button">True</property>
                </object>
             </child>
@@ -54,7 +75,22 @@
             <object class="AdwPreferencesGroup">
                 <property name="title">Node Font</property>
                 <child>
-                  <object class="GtkFontButton" id="font_button"/>
+                  <object class="AdwActionRow">
+                    <property name="title">Graph Node Font</property>
+                    <property name="subtitle">Font family and size used in the node graph</property>
+                    <child type="suffix">
+                      <object class="GtkFontDialogButton" id="font_button">
+                        <property name="valign">center</property>
+                        <property name="use-font">True</property>
+                        <property name="use-size">True</property>
+                        <property name="dialog">
+                          <object class="GtkFontDialog">
+                            <property name="title">Select Node Font</property>
+                          </object>
+                        </property>
+                      </object>
+                    </child>
+                  </object>
                 </child>
             </object>
         </child>
@@ -122,15 +158,35 @@
                 <child>
                     <object class="AdwActionRow" id="export_row">
                         <property name="title">Export Layers</property>
-                        <property name="icon-name">document-save-as-symbolic</property>
+                        <property name="subtitle">Save configurations to a YAML file</property>
                         <property name="activatable">True</property>
+                        <child type="prefix">
+                          <object class="GtkImage">
+                            <property name="icon-name">document-save-as-symbolic</property>
+                          </object>
+                        </child>
+                        <child type="suffix">
+                          <object class="GtkImage">
+                            <property name="icon-name">go-next-symbolic</property>
+                          </object>
+                        </child>
                     </object>
                 </child>
                 <child>
                     <object class="AdwActionRow" id="import_row">
                         <property name="title">Import Layers</property>
-                        <property name="icon-name">document-open-symbolic</property>
+                        <property name="subtitle">Load configurations from a YAML file</property>
                         <property name="activatable">True</property>
+                        <child type="prefix">
+                          <object class="GtkImage">
+                            <property name="icon-name">document-open-symbolic</property>
+                          </object>
+                        </child>
+                        <child type="suffix">
+                          <object class="GtkImage">
+                            <property name="icon-name">go-next-symbolic</property>
+                          </object>
+                        </child>
                     </object>
                 </child>
             </object>
@@ -155,9 +211,10 @@
                 <property name="orientation">vertical</property>
                 <property name="spacing">12</property>
                 <child>
-                  <object class="AdwViewSwitcher">
+                  <object class="AdwInlineViewSwitcher">
                     <property name="stack">layers_stack</property>
-                    <property name="policy">wide</property>
+                    <property name="display-mode">both</property>
+                    <property name="can-shrink">True</property>
                   </object>
                 </child>
                 <child>

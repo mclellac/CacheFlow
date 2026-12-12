@@ -32,34 +32,66 @@ class InspectionController:
         self.on_error = on_error
         self.analyzer = HeaderAnalyzer()
         self.config = None
+        self._lock = threading.Lock()
+        self._active_run_id = 0
+        self._cancel_event = threading.Event()
 
-    def start_inspection(self, config: dict, path: str):
-        """Starts the inspection in a new thread.
+    def cancel(self) -> None:
+        """Cancels any currently running inspection so its results are ignored."""
+        with self._lock:
+            self._active_run_id += 1
+            self._cancel_event.set()
+            log.info("Inspection cancelled by user.")
+
+    def start_inspection(self, config: dict, path: str) -> None:
+        """Starts the inspection in a new thread, superseding any prior run.
 
         Args:
             config: The configuration for the inspection.
             path: The path to inspect.
         """
-        self.config = config  # Store config for processing results
+        with self._lock:
+            self._active_run_id += 1
+            run_id = self._active_run_id
+            self._cancel_event = threading.Event()
+            cancel_event = self._cancel_event
+            self.config = config
+
         thread = threading.Thread(
-            target=self._run_inspection_thread, args=(config, path)
+            target=self._run_inspection_thread,
+            args=(config, path, run_id, cancel_event),
+            daemon=True,
         )
-        thread.daemon = True
         thread.start()
 
-    def _run_inspection_thread(self, config: dict, path: str):
+    def _run_inspection_thread(
+        self,
+        config: dict,
+        path: str,
+        run_id: int,
+        cancel_event: threading.Event,
+    ) -> None:
         """The target function for the inspection thread.
 
         Args:
             config: The configuration for the inspection.
             path: The path to inspect.
+            run_id: Monotonic identifier for this inspection run.
+            cancel_event: Event set if the run is cancelled.
         """
         try:
             engine = CacheFlowEngine(config)
             results = engine.run_inspection(path)
+            if cancel_event.is_set() or run_id != self._active_run_id:
+                log.debug("Ignoring results from cancelled/stale run %d.", run_id)
+                return
             processed_nodes = self.process_results(results)
+            if cancel_event.is_set() or run_id != self._active_run_id:
+                return
             GLib.idle_add(self.on_success, processed_nodes)
-        except Exception as e:
+        except Exception as e:  # pylint: disable=broad-exception-caught
+            if cancel_event.is_set() or run_id != self._active_run_id:
+                return
             log.exception("An error occurred during inspection.")
             GLib.idle_add(self.on_error, e)
 

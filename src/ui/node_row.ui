@@ -58,8 +58,13 @@
       <object class="AdwActionRow" id="header_color_row">
         <property name="title">Header Color</property>
         <child type="suffix">
-             <object class="GtkColorButton" id="header_color_button">
+             <object class="GtkColorDialogButton" id="header_color_button">
                 <property name="valign">center</property>
+                <property name="dialog">
+                  <object class="GtkColorDialog">
+                    <property name="with-alpha">True</property>
+                  </object>
+                </property>
              </object>
         </child>
       </object>
@@ -68,8 +73,13 @@
       <object class="AdwActionRow" id="body_color_row">
         <property name="title">Body Color</property>
         <child type="suffix">
-             <object class="GtkColorButton" id="body_color_button">
+             <object class="GtkColorDialogButton" id="body_color_button">
                 <property name="valign">center</property>
+                <property name="dialog">
+                  <object class="GtkColorDialog">
+                    <property name="with-alpha">True</property>
+                  </object>
+                </property>
              </object>
         </child>
       </object>

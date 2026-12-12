@@ -28,9 +28,11 @@ class Window(Adw.ApplicationWindow):
 
     __gtype_name__ = "Window"
 
+    window_title = Gtk.Template.Child()
     path_entry = Gtk.Template.Child()
     env_label = Gtk.Template.Child()
     inspect_button = Gtk.Template.Child()
+    cancel_button = Gtk.Template.Child()
     node_graph = Gtk.Template.Child()
     spinner = Gtk.Template.Child()
     config_switcher = Gtk.Template.Child()
@@ -52,6 +54,9 @@ class Window(Adw.ApplicationWindow):
         self.config_manager = ConfigManager(self.settings)
         self.win_action_group = None
         self.config_model = None
+        self.config_ids = []
+        self._config_switcher_handler_id = None
+        self._inspection_in_progress = False
         self.analyzer = HeaderAnalyzer()
         self.controller = InspectionController(
             on_success=self.on_inspection_succeeded,
@@ -59,10 +64,14 @@ class Window(Adw.ApplicationWindow):
         )
 
         self.setup_actions()
+        self._config_switcher_handler_id = self.config_switcher.connect(
+            "notify::selected", self.on_config_selected
+        )
         self.setup_config_switcher()
         self.setup_window_size()
 
         self.inspect_button.connect("clicked", self.on_inspect_clicked)
+        self.cancel_button.connect("clicked", self.on_cancel_clicked)
         self.path_entry.connect("activate", self.on_inspect_clicked)
         self.path_entry.set_text(self.settings.get_string("test-path"))
 
@@ -98,23 +107,27 @@ class Window(Adw.ApplicationWindow):
         )
 
     def setup_window_size(self):
-        """Restores the window size from settings."""
+        """Restores the window size and maximized state from settings."""
         width = self.settings.get_int("window-width")
         height = self.settings.get_int("window-height")
 
         if width > 0 and height > 0:
             self.set_default_size(width, height)
 
+        if self.settings.get_boolean("window-maximized"):
+            self.maximize()
+
     def on_close_request(self, _window):
-        """Saves window size before closing.
+        """Saves window size and maximized state before closing.
 
         Args:
             _window: The window that emitted the signal.
         """
-        width = self.get_width()
-        height = self.get_height()
-        self.settings.set_int("window-width", width)
-        self.settings.set_int("window-height", height)
+        is_maximized = self.is_maximized()
+        self.settings.set_boolean("window-maximized", is_maximized)
+        if not is_maximized:
+            self.settings.set_int("window-width", self.get_width())
+            self.settings.set_int("window-height", self.get_height())
         return False
 
     def _on_header_window_close(self, win):
@@ -123,9 +136,11 @@ class Window(Adw.ApplicationWindow):
         Args:
             win: The HeaderDialog that emitted the signal.
         """
-        width, height = win.get_default_size()
-        self.settings.set_int("header-dialog-width", width)
-        self.settings.set_int("header-dialog-height", height)
+        width = win.get_width()
+        height = win.get_height()
+        if width > 0 and height > 0:
+            self.settings.set_int("header-dialog-width", width)
+            self.settings.set_int("header-dialog-height", height)
 
     def _on_node_double_clicked(self, _, node):
         """Handles the node-double-clicked signal from the NodeGraph.
@@ -191,10 +206,8 @@ class Window(Adw.ApplicationWindow):
             # Upstream layer is now attached to node_data
             upstream_layer = node_data.upstream_layer
 
-        dialog = HeaderAnalysisDialog(
-            current_layer, upstream_layer, transient_for=parent_win
-        )
-        dialog.present()
+        dialog = HeaderAnalysisDialog(current_layer, upstream_layer)
+        dialog.present(parent_win)
 
     def setup_actions(self):
         """Sets up window-scope actions."""
@@ -206,6 +219,9 @@ class Window(Adw.ApplicationWindow):
         self.add_action("export-graph", self.on_export_graph_action)
         self.add_action("import-har", self.on_import_har_action)
         self.add_action("reset-layout", self.on_reset_layout_action)
+        self.add_action("zoom-in", self.on_zoom_in_action)
+        self.add_action("zoom-out", self.on_zoom_out_action)
+        self.add_action("zoom-fit", self.on_zoom_fit_action)
 
     def on_export_graph_action(self, _action, _param):
         """Triggers the export graph dialog.
@@ -301,6 +317,33 @@ class Window(Adw.ApplicationWindow):
         """
         self.node_graph.reset_layout()
 
+    def on_zoom_in_action(self, _action, _param):
+        """Zooms in on the node graph.
+
+        Args:
+            _action: The action that emitted the signal.
+            _param: The parameter for the action.
+        """
+        self.node_graph.zoom_in()
+
+    def on_zoom_out_action(self, _action, _param):
+        """Zooms out on the node graph.
+
+        Args:
+            _action: The action that emitted the signal.
+            _param: The parameter for the action.
+        """
+        self.node_graph.zoom_out()
+
+    def on_zoom_fit_action(self, _action, _param):
+        """Fits the node graph to the visible viewport.
+
+        Args:
+            _action: The action that emitted the signal.
+            _param: The parameter for the action.
+        """
+        self.node_graph.zoom_fit()
+
     def add_action(self, name, callback):
         """Adds an action to the window's action group.
 
@@ -314,27 +357,32 @@ class Window(Adw.ApplicationWindow):
 
     def setup_config_switcher(self):
         """Sets up the configuration switcher dropdown."""
-        configs = self.config_manager.get_configurations()
-        self.config_ids = [c["id"] for c in configs]
-        names = [c["name"] for c in configs]
+        if self._config_switcher_handler_id is not None:
+            self.config_switcher.handler_block(self._config_switcher_handler_id)
+        try:
+            configs = self.config_manager.get_configurations()
+            self.config_ids = [c["id"] for c in configs]
+            names = [c["name"] for c in configs]
 
-        self.config_model = Gtk.StringList.new(names)
-        self.config_switcher.set_model(self.config_model)
+            self.config_model = Gtk.StringList.new(names)
+            self.config_switcher.set_model(self.config_model)
 
-        active_id = self.settings.get_string("active-config-id")
-        if active_id in self.config_ids:
-            idx = self.config_ids.index(active_id)
-            self.config_switcher.set_selected(idx)
-        elif configs:
-            self.config_switcher.set_selected(0)
-            self.settings.set_string("active-config-id", configs[0]["id"])
-            active_id = configs[0]["id"]
+            active_id = self.settings.get_string("active-config-id")
+            if active_id in self.config_ids:
+                idx = self.config_ids.index(active_id)
+                self.config_switcher.set_selected(idx)
+            elif configs:
+                self.config_switcher.set_selected(0)
+                self.settings.set_string("active-config-id", configs[0]["id"])
+                active_id = configs[0]["id"]
 
-        self.update_env_label(active_id)
-        self._update_status_page()
-        self.config_switcher.connect(
-            "notify::selected", self.on_config_selected
-        )
+            self.update_env_label(active_id)
+            self._update_status_page()
+        finally:
+            if self._config_switcher_handler_id is not None:
+                self.config_switcher.handler_unblock(
+                    self._config_switcher_handler_id
+                )
 
     def on_configurations_changed(self, _settings, _key):
         """Callback for when configurations change in GSettings.
@@ -359,6 +407,7 @@ class Window(Adw.ApplicationWindow):
         new_id = self.config_ids[idx]
         self.settings.set_string("active-config-id", new_id)
         self.node_graph.set_data([])
+        self.window_title.set_subtitle("")
         self.content_stack.set_visible_child_name("empty")
         self.update_env_label(new_id)
 
@@ -396,24 +445,35 @@ class Window(Adw.ApplicationWindow):
         """Callback for the status action button."""
         self.activate_action("app.preferences", None)
 
+    def on_cancel_clicked(self, *_):
+        """Cancels the currently running inspection.
+
+        Args:
+            *_: The arguments for the signal.
+        """
+        if not self._inspection_in_progress:
+            return
+        log.info("Cancelling active inspection.")
+        self.controller.cancel()
+        self.set_inspection_in_progress(False)
+        self.show_toast("Inspection cancelled.")
+
     def on_inspect_clicked(self, *_):
         """Callback for the inspect button.
 
         Args:
             *_: The arguments for the signal.
         """
-        log.info("Inspect button clicked.")
-        path = self.path_entry.get_text()
-        self.set_inspection_in_progress(True)
-        if not path or not path.startswith("/"):
-            error_msg = f"Invalid path for inspection: '{path}'"
-            log.error(error_msg)
-            self.show_error_dialog(
-                "Invalid Input",
-                "Path must not be empty and must start with '/'.",
-            )
-            self.set_inspection_in_progress(False)
+        if self._inspection_in_progress:
             return
+        log.info("Inspect button clicked.")
+        path = self.path_entry.get_text().strip()
+        if not path:
+            path = "/"
+        elif not path.startswith("/"):
+            path = f"/{path}"
+        self.path_entry.set_text(path)
+        self.set_inspection_in_progress(True)
 
         self.settings.set_string("test-path", path)
 
@@ -453,19 +513,49 @@ class Window(Adw.ApplicationWindow):
 
         if not processed_nodes:
             self.node_graph.set_data([])
+            self.window_title.set_subtitle("")
             self.content_stack.set_visible_child_name("empty")
         else:
             self.node_graph.set_data(processed_nodes)
+            self._update_inspection_summary(processed_nodes)
             self.content_stack.set_visible_child_name("graph")
 
         self.set_inspection_in_progress(False)
         return GLib.SOURCE_REMOVE
 
+    def _update_inspection_summary(self, processed_nodes: List[Any]) -> None:
+        """Updates the header bar subtitle with a concise inspection summary.
+
+        Args:
+            processed_nodes: The list of layer node lists from the inspection.
+        """
+        active_nodes = []
+        for layer in processed_nodes:
+            if isinstance(layer, list):
+                for node in layer:
+                    if getattr(node, "is_active", True):
+                        active_nodes.append(node)
+            else:
+                active_nodes.append(layer)
+
+        if not active_nodes:
+            self.window_title.set_subtitle("")
+            return
+
+        total_latency = sum(getattr(n, "latency", 0.0) or 0.0 for n in active_nodes)
+        edge_status = getattr(active_nodes[0], "status_code", 0) or 0
+        parts = [f"{len(active_nodes)} layer{'s' if len(active_nodes) != 1 else ''}"]
+        if edge_status:
+            parts.append(f"HTTP {edge_status}")
+        if total_latency > 0:
+            parts.append(f"{total_latency:.0f} ms")
+        self.window_title.set_subtitle(" · ".join(parts))
+
     def on_cookies_clicked(self, _action, _param):
         """Callback for the cookies action."""
         layers = self.node_graph.get_data()
-        win = CookieDialog(layers=layers, parent_window=self)
-        win.present()
+        dialog = CookieDialog(layers=layers)
+        dialog.present(self)
 
     def on_show_all_nodes_toggled(self, switch, _pspec):
         """Callback for when the show all nodes switch is toggled.
@@ -527,9 +617,10 @@ class Window(Adw.ApplicationWindow):
         Args:
             in_progress: Whether an inspection is in progress.
         """
+        self._inspection_in_progress = in_progress
         self.inspect_button.set_sensitive(not in_progress)
-        self.spinner.set_spinning(in_progress)
         self.spinner.set_visible(in_progress)
+        self.cancel_button.set_visible(in_progress)
 
     def show_error_dialog(self, primary_text, secondary_text):
         """Displays an error dialog.

@@ -18,7 +18,19 @@ i18n.merge_file(
   install_dir: join_paths(get_option('datadir'), 'applications')
 )
 
-# Icon
-install_data('icons/hicolor/scalable/apps/com.github.mclellac.CacheFlow.svg',
-  install_dir: join_paths(get_option('datadir'), 'icons/hicolor/scalable/apps')
+# AppStream MetaInfo
+appstream_file = i18n.merge_file(
+  input: 'com.github.mclellac.CacheFlow.metainfo.xml.in',
+  output: 'com.github.mclellac.CacheFlow.metainfo.xml',
+  po_dir: '../po',
+  install: true,
+  install_dir: join_paths(get_option('datadir'), 'metainfo')
 )
+
+appstreamcli = find_program('appstreamcli', required: false, disabler: true)
+test('Validate appstream file', appstreamcli,
+  args: ['validate', '--no-net', '--explain', appstream_file]
+)
+
+# Icons (scalable and symbolic)
+subdir('icons')

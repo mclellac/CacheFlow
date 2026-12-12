@@ -92,9 +92,18 @@ ui_files = files([
   'ui/add_config_dialog.ui',
   'ui/header_dialog.ui',
   'ui/analysis_dialog.ui',
+  'ui/cookie_dialog.ui',
+  'ui/encyclopedia.ui',
   'ui/shortcuts.ui',
   'ui/list_item_header.ui',
   'ui/column_item_label.ui',
+  'ui/column_item_key.ui',
+  'ui/header_popover.ui',
+  'ui/cookie_cell_label.ui',
+  'ui/cookie_attr_box.ui',
+  'ui/cookie_badge.ui',
+  'ui/preset_popover.ui',
+  'ui/preset_popover_row.ui',
 ])
 
 gnome.compile_resources('cacheflow',

@@ -125,8 +125,13 @@
           <object class="AdwActionRow" id="header_color_row">
             <property name="title">Header Color</property>
             <child type="suffix">
-              <object class="GtkColorButton" id="header_color_button">
+              <object class="GtkColorDialogButton" id="header_color_button">
                 <property name="valign">center</property>
+                <property name="dialog">
+                  <object class="GtkColorDialog">
+                    <property name="with-alpha">True</property>
+                  </object>
+                </property>
               </object>
             </child>
           </object>
@@ -135,8 +140,13 @@
           <object class="AdwActionRow" id="body_color_row">
             <property name="title">Body Color</property>
             <child type="suffix">
-              <object class="GtkColorButton" id="body_color_button">
+              <object class="GtkColorDialogButton" id="body_color_button">
                 <property name="valign">center</property>
+                <property name="dialog">
+                  <object class="GtkColorDialog">
+                    <property name="with-alpha">True</property>
+                  </object>
+                </property>
               </object>
             </child>
           </object>
@@ -145,8 +155,13 @@
           <object class="AdwActionRow" id="text_color_row">
             <property name="title">Default Text Color</property>
             <child type="suffix">
-              <object class="GtkColorButton" id="text_color_button">
+              <object class="GtkColorDialogButton" id="text_color_button">
                 <property name="valign">center</property>
+                <property name="dialog">
+                  <object class="GtkColorDialog">
+                    <property name="with-alpha">True</property>
+                  </object>
+                </property>
               </object>
             </child>
           </object>
@@ -157,8 +172,13 @@
             <property name="visible">False</property>
             <property name="title">Added Text Color</property>
             <child type="suffix">
-              <object class="GtkColorButton" id="added_text_color_button">
+              <object class="GtkColorDialogButton" id="added_text_color_button">
                 <property name="valign">center</property>
+                <property name="dialog">
+                  <object class="GtkColorDialog">
+                    <property name="with-alpha">True</property>
+                  </object>
+                </property>
               </object>
             </child>
           </object>
@@ -168,8 +188,13 @@
             <property name="visible">False</property>
             <property name="title">Removed Text Color</property>
             <child type="suffix">
-              <object class="GtkColorButton" id="removed_text_color_button">
+              <object class="GtkColorDialogButton" id="removed_text_color_button">
                 <property name="valign">center</property>
+                <property name="dialog">
+                  <object class="GtkColorDialog">
+                    <property name="with-alpha">True</property>
+                  </object>
+                </property>
               </object>
             </child>
           </object>
@@ -179,8 +204,13 @@
             <property name="visible">False</property>
             <property name="title">Modified Text Color</property>
             <child type="suffix">
-              <object class="GtkColorButton" id="modified_text_color_button">
+              <object class="GtkColorDialogButton" id="modified_text_color_button">
                 <property name="valign">center</property>
+                <property name="dialog">
+                  <object class="GtkColorDialog">
+                    <property name="with-alpha">True</property>
+                  </object>
+                </property>
               </object>
             </child>
           </object>

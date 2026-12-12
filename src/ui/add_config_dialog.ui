@@ -2,12 +2,11 @@
 <interface>
   <requires lib="gtk" version="4.0"/>
   <requires lib="adw" version="1.0"/>
-  <template class="AddConfigDialog" parent="AdwWindow">
-    <property name="modal">True</property>
-    <property name="default-width">400</property>
-    <property name="default-height">300</property>
+  <template class="AddConfigDialog" parent="AdwDialog">
+    <property name="content-width">400</property>
+    <property name="content-height">260</property>
     <property name="title">Add Configuration</property>
-    <property name="content">
+    <property name="child">
       <object class="AdwToolbarView">
         <child type="top">
           <object class="AdwHeaderBar">

@@ -31,7 +31,7 @@ class CookieItem(GObject.Object):
 @Gtk.Template(
     resource_path="/com/github/mclellac/CacheFlow/ui/cookie_dialog.ui"
 )
-class CookieDialog(Adw.Window):
+class CookieDialog(Adw.Dialog):
     """A dialog to inspect cookies found during inspection."""
 
     __gtype_name__ = "CookieDialog"
@@ -39,10 +39,14 @@ class CookieDialog(Adw.Window):
     stack = Gtk.Template.Child()
     cookie_list = Gtk.Template.Child()
 
-    def __init__(self, layers, parent_window=None, **kwargs):
+    def __init__(self, layers, **kwargs):
+        """Initialize the CookieDialog.
+
+        Args:
+            layers: List of layer node lists from an inspection run.
+            **kwargs: Additional keyword arguments for Adw.Dialog.
+        """
         super().__init__(**kwargs)
-        if parent_window:
-            self.set_transient_for(parent_window)
 
         self.model = Gio.ListStore(item_type=CookieItem)
         self.selection_model = Gtk.SingleSelection(model=self.model)
@@ -69,8 +73,11 @@ class CookieDialog(Adw.Window):
         self.cookie_list.append_column(col)
 
     def _on_text_factory_setup(self, _factory, list_item):
-        label = Gtk.Label(xalign=0)
-        list_item.set_child(label)
+        """Sets up a label cell from the cookie_cell_label UI template."""
+        builder = Gtk.Builder.new_from_resource(
+            "/com/github/mclellac/CacheFlow/ui/cookie_cell_label.ui"
+        )
+        list_item.set_child(builder.get_object("label"))
 
     def _on_text_factory_bind(self, _factory, list_item, user_data):
         property_name, truncate = user_data
@@ -92,8 +99,11 @@ class CookieDialog(Adw.Window):
         self.cookie_list.append_column(col)
 
     def _on_attr_factory_setup(self, _factory, list_item):
-        box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
-        list_item.set_child(box)
+        """Sets up an attributes box cell from the cookie_attr_box UI template."""
+        builder = Gtk.Builder.new_from_resource(
+            "/com/github/mclellac/CacheFlow/ui/cookie_attr_box.ui"
+        )
+        list_item.set_child(builder.get_object("box"))
 
     def _on_attr_factory_bind(self, _factory, list_item):
         item = list_item.get_item()
@@ -116,8 +126,20 @@ class CookieDialog(Adw.Window):
             )
 
     def _create_badge(self, text, style_class):
-        lbl = Gtk.Label(label=text)
-        lbl.add_css_class("badge")
+        """Creates a styled badge label from the cookie_badge UI template.
+
+        Args:
+            text: Badge label text.
+            style_class: Semantic CSS class to apply.
+
+        Returns:
+            A configured Gtk.Label badge widget.
+        """
+        builder = Gtk.Builder.new_from_resource(
+            "/com/github/mclellac/CacheFlow/ui/cookie_badge.ui"
+        )
+        lbl = builder.get_object("badge")
+        lbl.set_text(text)
         lbl.add_css_class(style_class)
         return lbl
 

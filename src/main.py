@@ -6,6 +6,7 @@ It defines the CacheFlowApplication class and the main execution function.
 import sys
 import os
 import logging
+from logging.handlers import RotatingFileHandler
 from typing import Optional, Any
 
 import gi
@@ -50,11 +51,14 @@ class CacheFlowApplication(Adw.Application):
         )
         self._update_color_scheme()
         self.set_accels_for_action("app.preferences", ["<Primary>comma"])
-        self.set_accels_for_action("app.about", ["<Primary>question"])
+        self.set_accels_for_action("app.shortcuts", ["<Primary>question", "F1"])
         self.set_accels_for_action("app.quit", ["<Primary>q"])
         self.set_accels_for_action("win.inspect", ["<Primary>Return"])
         self.set_accels_for_action("win.export-graph", ["<Primary>e"])
         self.set_accels_for_action("win.reset-layout", ["<Primary>r"])
+        self.set_accels_for_action("win.zoom-in", ["<Primary>plus", "<Primary>equal"])
+        self.set_accels_for_action("win.zoom-out", ["<Primary>minus"])
+        self.set_accels_for_action("win.zoom-fit", ["<Primary>0"])
         if not self.get_active_window():
             self.win = Window(application=app)
             self.win.present()
@@ -97,10 +101,8 @@ class CacheFlowApplication(Adw.Application):
         log.debug(
             "Preferences action triggered. Creating new PreferencesWindow."
         )
-        prefs_window = PreferencesWindow(
-            transient_for=self.get_active_window(), modal=True
-        )
-        prefs_window.present()
+        prefs_dialog = PreferencesWindow()
+        prefs_dialog.present(self.get_active_window())
 
     def on_encyclopedia_action(
         self, _action: Gio.SimpleAction, _param: Optional[GLib.Variant]
@@ -108,14 +110,14 @@ class CacheFlowApplication(Adw.Application):
         """Callback for the app.encyclopedia action."""
         from .ui.encyclopedia import Encyclopedia
 
-        win = Encyclopedia(transient_for=self.get_active_window())
-        win.present()
+        dialog = Encyclopedia()
+        dialog.present(self.get_active_window())
 
     def on_about_action(
         self, _action: Gio.SimpleAction, _param: Optional[GLib.Variant]
     ) -> None:
         """Callback for the app.about action."""
-        about = Adw.AboutWindow(
+        about = Adw.AboutDialog(
             application_name="CacheFlow",
             application_icon="com.github.mclellac.CacheFlow",
             developer_name="Carey McLelland",
@@ -123,11 +125,10 @@ class CacheFlowApplication(Adw.Application):
             website="https://github.com/mclellac/CacheFlow",
             issue_url="https://github.com/mclellac/CacheFlow/issues",
             comments="An HTTP inspection tool for infrastructure layers.",
-            copyright="© 2025 csm",
+            copyright="© 2025-2026 csm",
             license_type=Gtk.License.MIT_X11,
-            transient_for=self.get_active_window(),
         )
-        about.present()
+        about.present(self.get_active_window())
 
     def on_shortcuts_action(
         self, _action: Gio.SimpleAction, _param: Optional[GLib.Variant]
@@ -137,9 +138,8 @@ class CacheFlowApplication(Adw.Application):
         builder.add_from_resource(
             "/com/github/mclellac/CacheFlow/ui/shortcuts.ui"
         )
-        win = builder.get_object("shortcuts_window")
-        win.set_transient_for(self.get_active_window())
-        win.present()
+        dialog = builder.get_object("shortcuts_window")
+        dialog.present(self.get_active_window())
 
     def create_action(self, name: str, callback: Any) -> None:
         """Helper to create a simple action and add it to the app."""
@@ -149,17 +149,22 @@ class CacheFlowApplication(Adw.Application):
 
 
 def _setup_logging() -> None:
-    """Configures application logging."""
+    """Configures application logging with log rotation."""
     log_file = os.path.join(GLib.get_user_cache_dir(), "cacheflow.log")
+    debug_enabled = (
+        os.environ.get("CACHEFLOW_DEBUG") == "1" or "--debug" in sys.argv
+    )
+    level = logging.DEBUG if debug_enabled else logging.INFO
 
-    # Configure root logger
     logging.basicConfig(
-        level=logging.DEBUG,
+        level=level,
         format="[%(levelname)s] %(name)s: %(message)s",
     )
 
     try:
-        file_handler = logging.FileHandler(log_file)
+        file_handler = RotatingFileHandler(
+            log_file, maxBytes=5_000_000, backupCount=2, encoding="utf-8"
+        )
         formatter = logging.Formatter(
             "[%(asctime)s] [%(levelname)s] %(name)s: %(message)s"
         )

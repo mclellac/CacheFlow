@@ -11,13 +11,42 @@
         <child type="top">
           <object class="AdwHeaderBar" id="header_bar">
             <child type="title">
-              <object class="AdwWindowTitle">
+              <object class="AdwWindowTitle" id="window_title">
                 <property name="title">CacheFlow</property>
               </object>
             </child>
             <child type="start">
               <object class="GtkDropDown" id="config_switcher">
                 <property name="tooltip-text">Switch Domain</property>
+              </object>
+            </child>
+            <child type="start">
+              <object class="GtkBox">
+                <property name="orientation">horizontal</property>
+                <style>
+                  <class name="linked"/>
+                </style>
+                <child>
+                  <object class="GtkButton" id="zoom_out_button">
+                    <property name="icon-name">zoom-out-symbolic</property>
+                    <property name="tooltip-text" translatable="yes">Zoom Out (Ctrl+-)</property>
+                    <property name="action-name">win.zoom-out</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkButton" id="zoom_fit_button">
+                    <property name="icon-name">zoom-fit-best-symbolic</property>
+                    <property name="tooltip-text" translatable="yes">Fit Graph to View (Ctrl+0)</property>
+                    <property name="action-name">win.zoom-fit</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkButton" id="zoom_in_button">
+                    <property name="icon-name">zoom-in-symbolic</property>
+                    <property name="tooltip-text" translatable="yes">Zoom In (Ctrl++)</property>
+                    <property name="action-name">win.zoom-in</property>
+                  </object>
+                </child>
               </object>
             </child>
             <child type="end">
@@ -82,68 +111,31 @@
                 <property name="popover">
                   <object class="GtkPopover">
                     <property name="child">
-                      <object class="GtkBox">
-                        <property name="orientation">vertical</property>
-                        <property name="spacing">12</property>
-                        <property name="margin-start">12</property>
-                        <property name="margin-end">12</property>
-                        <property name="margin-top">12</property>
-                        <property name="margin-bottom">12</property>
+                      <object class="GtkListBox">
+                        <property name="selection-mode">none</property>
+                        <property name="margin-start">6</property>
+                        <property name="margin-end">6</property>
+                        <property name="margin-top">6</property>
+                        <property name="margin-bottom">6</property>
+                        <style>
+                          <class name="boxed-list"/>
+                        </style>
                         <child>
-                          <object class="GtkBox">
-                            <property name="orientation">horizontal</property>
-                            <property name="spacing">12</property>
-                            <child>
-                              <object class="GtkLabel">
-                                <property name="label" translatable="yes">Show Network Animation</property>
-                                <property name="hexpand">True</property>
-                                <property name="xalign">0</property>
-                              </object>
-                            </child>
-                            <child>
-                              <object class="GtkSwitch" id="animation_switch">
-                                <property name="active">True</property>
-                                <property name="valign">center</property>
-                              </object>
-                            </child>
+                          <object class="AdwSwitchRow" id="animation_switch">
+                            <property name="title" translatable="yes">Network Animation</property>
+                            <property name="active">True</property>
                           </object>
                         </child>
                         <child>
-                          <object class="GtkBox">
-                            <property name="orientation">horizontal</property>
-                            <property name="spacing">12</property>
-                            <child>
-                              <object class="GtkLabel">
-                                <property name="label" translatable="yes">Show Connection Labels</property>
-                                <property name="hexpand">True</property>
-                                <property name="xalign">0</property>
-                              </object>
-                            </child>
-                            <child>
-                              <object class="GtkSwitch" id="labels_switch">
-                                <property name="active">True</property>
-                                <property name="valign">center</property>
-                              </object>
-                            </child>
+                          <object class="AdwSwitchRow" id="labels_switch">
+                            <property name="title" translatable="yes">Connection Labels</property>
+                            <property name="active">True</property>
                           </object>
                         </child>
                         <child>
-                          <object class="GtkBox">
-                            <property name="orientation">horizontal</property>
-                            <property name="spacing">12</property>
-                            <child>
-                              <object class="GtkLabel">
-                                <property name="label" translatable="yes">Show All Infrastructure</property>
-                                <property name="hexpand">True</property>
-                                <property name="xalign">0</property>
-                              </object>
-                            </child>
-                            <child>
-                              <object class="GtkSwitch" id="all_nodes_switch">
-                                <property name="active">False</property>
-                                <property name="valign">center</property>
-                              </object>
-                            </child>
+                          <object class="AdwSwitchRow" id="all_nodes_switch">
+                            <property name="title" translatable="yes">All Infrastructure</property>
+                            <property name="active">False</property>
                           </object>
                         </child>
                       </object>
@@ -211,8 +203,19 @@
                       </object>
                     </child>
                     <child>
-                      <object class="GtkSpinner" id="spinner">
+                      <object class="AdwSpinner" id="spinner">
+                        <property name="valign">center</property>
                         <property name="visible">False</property>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkButton" id="cancel_button">
+                        <property name="icon-name">process-stop-symbolic</property>
+                        <property name="tooltip-text" translatable="yes">Cancel Inspection</property>
+                        <property name="visible">False</property>
+                        <style>
+                          <class name="destructive-action"/>
+                        </style>
                       </object>
                     </child>
                   </object>

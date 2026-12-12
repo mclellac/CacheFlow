@@ -41,6 +41,10 @@
       <default>-1</default>
       <summary>The height of the main window</summary>
     </key>
+    <key name="window-maximized" type="b">
+      <default>false</default>
+      <summary>Whether the main window is maximized</summary>
+    </key>
     <key name="header-dialog-width" type="i">
       <default>600</default>
       <summary>The width of the header dialog</summary>

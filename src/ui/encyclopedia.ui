@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <interface>
-  <requires lib="gtk" version="4.0"/>
-  <requires lib="adw" version="1.0"/>
-  <template class="Encyclopedia" parent="AdwWindow">
-    <property name="default-width">600</property>
-    <property name="default-height">700</property>
-    <property name="modal">True</property>
-    <property name="content">
+  <requires lib="gtk" version="4.22"/>
+  <requires lib="libadwaita" version="1.9"/>
+  <template class="Encyclopedia" parent="AdwDialog">
+    <property name="content-width">600</property>
+    <property name="content-height">700</property>
+    <property name="title">Header Encyclopedia</property>
+    <property name="child">
       <object class="AdwToolbarView">
         <child type="top">
           <object class="AdwHeaderBar">

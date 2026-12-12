@@ -17,8 +17,6 @@ from urllib3.exceptions import InsecureRequestWarning
 from .dns_adapter import DNSAdapter
 from .routing import RouteCalculator
 
-warnings.simplefilter("ignore", InsecureRequestWarning)
-
 log = logging.getLogger(__name__)
 
 ERR_SSL = "SSL Error. The certificate may be invalid."
@@ -86,12 +84,19 @@ class CacheFlowEngine:
         try:
             resolver = dns.resolver.Resolver()
             resolver.nameservers = self.dns_servers
-            answers = resolver.resolve(hostname, "A")
+            resolver.timeout = 3.0
+            resolver.lifetime = 5.0
+            try:
+                answers = resolver.resolve(hostname, "A")
+            except dns.resolver.NoAnswer:
+                answers = resolver.resolve(hostname, "AAAA")
             if answers:
                 ip = str(answers[0])
                 log.debug("Resolved '%s' to '%s'", hostname, ip)
                 return ip, None
-            raise dns.resolver.NoAnswer(f"No A records found for {hostname}")
+            raise dns.resolver.NoAnswer(
+                f"No A or AAAA records found for {hostname}"
+            )
         except (
             dns.resolver.NXDOMAIN,
             dns.resolver.NoAnswer,
@@ -100,7 +105,6 @@ class CacheFlowEngine:
         ) as e:
             log.error("Custom DNS resolution failed for %s: %s", hostname, e)
             return hostname, str(e)
-        return hostname, None
 
     def _select_node_from_siblings(
         self,
@@ -619,14 +623,17 @@ class CacheFlowEngine:
         }
 
         try:
-            response = self.session.get(
-                params.url,
-                headers=params.headers,
-                timeout=10,
-                allow_redirects=False,
-                verify=self.verify_ssl,
-                stream=True,
-            )
+            with warnings.catch_warnings():
+                if not self.verify_ssl:
+                    warnings.simplefilter("ignore", InsecureRequestWarning)
+                response = self.session.get(
+                    params.url,
+                    headers=params.headers,
+                    timeout=10,
+                    allow_redirects=False,
+                    verify=self.verify_ssl,
+                    stream=True,
+                )
 
             # Capture TLS info
             tls_version = None

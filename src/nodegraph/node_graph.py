@@ -80,8 +80,10 @@ class NodeGraph(Gtk.DrawingArea):
 
         self.gestures.setup_gestures()
         self._setup_context_menu()
+        self._setup_keyboard_navigation()
 
         # Accessibility setup
+        self.set_focusable(True)
         self.set_accessible_role(Gtk.AccessibleRole.IMG)
         self.update_property(
             [Gtk.AccessibleProperty.LABEL, Gtk.AccessibleProperty.DESCRIPTION],
@@ -142,6 +144,101 @@ class NodeGraph(Gtk.DrawingArea):
             query: The search query string.
         """
         self.search_query = query.lower()
+        self.queue_draw()
+
+    def _setup_keyboard_navigation(self) -> None:
+        """Sets up keyboard navigation for cycling and opening graph nodes."""
+        key_controller = Gtk.EventControllerKey()
+        key_controller.connect("key-pressed", self._on_key_pressed)
+        self.add_controller(key_controller)
+
+    def _on_key_pressed(
+        self,
+        _controller: Gtk.EventControllerKey,
+        keyval: int,
+        _keycode: int,
+        _state: Gdk.ModifierType,
+    ) -> bool:
+        """Handles keyboard navigation across nodes.
+
+        Args:
+            _controller: The key event controller.
+            keyval: The GDK keyval pressed.
+            _keycode: Hardware keycode.
+            _state: Modifier state flags.
+
+        Returns:
+            True if the key event was handled, False otherwise.
+        """
+        if not self.nodes:
+            return False
+
+        if keyval in (Gdk.KEY_Right, Gdk.KEY_Down, Gdk.KEY_Tab):
+            if self.selected_node_index is None:
+                self.selected_node_index = 0
+            else:
+                self.selected_node_index = (self.selected_node_index + 1) % len(
+                    self.nodes
+                )
+            self.queue_draw()
+            return True
+
+        if keyval in (Gdk.KEY_Left, Gdk.KEY_Up, Gdk.KEY_ISO_Left_Tab):
+            if self.selected_node_index is None:
+                self.selected_node_index = len(self.nodes) - 1
+            else:
+                self.selected_node_index = (self.selected_node_index - 1) % len(
+                    self.nodes
+                )
+            self.queue_draw()
+            return True
+
+        if keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter, Gdk.KEY_space):
+            if self.selected_node_index is not None and 0 <= self.selected_node_index < len(
+                self.nodes
+            ):
+                node_data = self.nodes[self.selected_node_index]["data"]
+                self.emit("node-double-clicked", node_data)
+                return True
+
+        return False
+
+    def zoom_in(self) -> None:
+        """Increases the graph zoom level."""
+        self.scale = min(3.0, self.scale * 1.15)
+        self.queue_draw()
+
+    def zoom_out(self) -> None:
+        """Decreases the graph zoom level."""
+        self.scale = max(0.25, self.scale / 1.15)
+        self.queue_draw()
+
+    def zoom_fit(self) -> None:
+        """Resets zoom and centers the graph to fit the viewport."""
+        if not self.nodes:
+            self.scale = 1.0
+            self.offset_x = 0
+            self.offset_y = 0
+            self.queue_draw()
+            return
+
+        min_x = min(n["x"] for n in self.nodes)
+        min_y = min(n["y"] for n in self.nodes)
+        max_x = max(n["x"] + n["width"] for n in self.nodes)
+        max_y = max(n["y"] + n["height"] for n in self.nodes)
+
+        graph_w = max(1.0, max_x - min_x)
+        graph_h = max(1.0, max_y - min_y)
+        view_w = max(1, self.get_width())
+        view_h = max(1, self.get_height())
+
+        padding = 48.0
+        scale_x = (view_w - padding * 2) / graph_w
+        scale_y = (view_h - padding * 2) / graph_h
+        self.scale = max(0.25, min(1.5, min(scale_x, scale_y)))
+
+        self.offset_x = (view_w - graph_w * self.scale) / 2.0 - min_x * self.scale
+        self.offset_y = (view_h - graph_h * self.scale) / 2.0 - min_y * self.scale
         self.queue_draw()
 
     def reset_layout(self) -> None:

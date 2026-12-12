@@ -1,83 +1,92 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <interface>
-  <requires lib="gtk" version="4.0"/>
-  <object class="GtkShortcutsWindow" id="shortcuts_window">
-    <property name="modal">True</property>
+  <requires lib="gtk" version="4.22"/>
+  <requires lib="libadwaita" version="1.9"/>
+  <object class="AdwShortcutsDialog" id="shortcuts_window">
     <child>
-      <object class="GtkShortcutsSection">
-        <property name="title">General</property>
+      <object class="AdwShortcutsSection">
+        <property name="title">Application</property>
         <child>
-          <object class="GtkShortcutsGroup">
-            <property name="title">Application</property>
-            <child>
-              <object class="GtkShortcutsShortcut">
-                <property name="title">Preferences</property>
-                <property name="accelerator">&lt;Ctrl&gt;comma</property>
-              </object>
-            </child>
-            <child>
-              <object class="GtkShortcutsShortcut">
-                <property name="title">About</property>
-                <property name="accelerator">&lt;Ctrl&gt;question</property>
-              </object>
-            </child>
-            <child>
-              <object class="GtkShortcutsShortcut">
-                <property name="title">Quit</property>
-                <property name="accelerator">&lt;Ctrl&gt;Q</property>
-              </object>
-            </child>
+          <object class="AdwShortcutsItem">
+            <property name="title">Preferences</property>
+            <property name="action-name">app.preferences</property>
           </object>
         </child>
         <child>
-          <object class="GtkShortcutsGroup">
-            <property name="title">Node Graph</property>
-            <child>
-              <object class="GtkShortcutsShortcut">
-                <property name="title">Inspect Path</property>
-                <property name="accelerator">&lt;Ctrl&gt;Return</property>
-              </object>
-            </child>
-            <child>
-              <object class="GtkShortcutsShortcut">
-                <property name="title">Export Graph</property>
-                <property name="accelerator">&lt;Ctrl&gt;E</property>
-              </object>
-            </child>
-            <child>
-              <object class="GtkShortcutsShortcut">
-                <property name="title">Reset Layout</property>
-                <property name="accelerator">&lt;Ctrl&gt;R</property>
-              </object>
-            </child>
-            <child>
-              <object class="GtkShortcutsShortcut">
-                <property name="title">Inspect Node Headers</property>
-                <property name="shortcut-type">gesture</property>
-                <property name="subtitle">Double Click Node</property>
-              </object>
-            </child>
-             <child>
-              <object class="GtkShortcutsShortcut">
-                <property name="title">Move Node</property>
-                <property name="shortcut-type">gesture</property>
-                <property name="subtitle">Drag Node Body</property>
-              </object>
-            </child>
-            <child>
-              <object class="GtkShortcutsShortcut">
-                <property name="title">Resize Node</property>
-                <property name="shortcut-type">gesture</property>
-                <property name="subtitle">Drag Bottom-Right Corner</property>
-              </object>
-            </child>
-            <child>
-              <object class="GtkShortcutsShortcut">
-                <property name="title">Select Node</property>
-                <property name="shortcut-type">gesture</property>
-                <property name="subtitle">Click Node</property>
-              </object>
-            </child>
+          <object class="AdwShortcutsItem">
+            <property name="title">Keyboard Shortcuts</property>
+            <property name="action-name">app.shortcuts</property>
+          </object>
+        </child>
+        <child>
+          <object class="AdwShortcutsItem">
+            <property name="title">Quit</property>
+            <property name="action-name">app.quit</property>
+          </object>
+        </child>
+      </object>
+    </child>
+    <child>
+      <object class="AdwShortcutsSection">
+        <property name="title">Node Graph</property>
+        <child>
+          <object class="AdwShortcutsItem">
+            <property name="title">Inspect Path</property>
+            <property name="action-name">win.inspect</property>
+          </object>
+        </child>
+        <child>
+          <object class="AdwShortcutsItem">
+            <property name="title">Export Graph</property>
+            <property name="action-name">win.export-graph</property>
+          </object>
+        </child>
+        <child>
+          <object class="AdwShortcutsItem">
+            <property name="title">Reset Layout</property>
+            <property name="action-name">win.reset-layout</property>
+          </object>
+        </child>
+        <child>
+          <object class="AdwShortcutsItem">
+            <property name="title">Zoom In</property>
+            <property name="action-name">win.zoom-in</property>
+          </object>
+        </child>
+        <child>
+          <object class="AdwShortcutsItem">
+            <property name="title">Zoom Out</property>
+            <property name="action-name">win.zoom-out</property>
+          </object>
+        </child>
+        <child>
+          <object class="AdwShortcutsItem">
+            <property name="title">Fit Graph to View</property>
+            <property name="action-name">win.zoom-fit</property>
+          </object>
+        </child>
+        <child>
+          <object class="AdwShortcutsItem">
+            <property name="title">Inspect Node Headers</property>
+            <property name="subtitle">Double Click Node</property>
+          </object>
+        </child>
+        <child>
+          <object class="AdwShortcutsItem">
+            <property name="title">Move Node</property>
+            <property name="subtitle">Drag Node Body</property>
+          </object>
+        </child>
+        <child>
+          <object class="AdwShortcutsItem">
+            <property name="title">Resize Node</property>
+            <property name="subtitle">Drag Bottom-Right Corner</property>
+          </object>
+        </child>
+        <child>
+          <object class="AdwShortcutsItem">
+            <property name="title">Select Node</property>
+            <property name="subtitle">Click Node</property>
           </object>
         </child>
       </object>

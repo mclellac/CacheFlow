@@ -6,7 +6,7 @@ import logging
 from typing import Callable, List, Any, Optional, Union, Dict
 
 import yaml
-from gi.repository import Gtk, GObject
+from gi.repository import Gio, GLib, Gtk, GObject
 
 log = logging.getLogger(__name__)
 
@@ -15,9 +15,21 @@ log = logging.getLogger(__name__)
 class BaseExporter(GObject.Object):
     """Base class for handling file chooser dialogs."""
 
-    def __init__(self, parent_window: Gtk.Window):
+    def __init__(self, parent_window: Gtk.Widget):
+        """Initialize the BaseExporter.
+
+        Args:
+            parent_window: Parent window or dialog widget.
+        """
         super().__init__()
         self.parent = parent_window
+
+    def _resolve_parent_window(self) -> Optional[Gtk.Window]:
+        """Resolve the top-level Gtk.Window for presenting a Gtk.FileDialog."""
+        if isinstance(self.parent, Gtk.Window):
+            return self.parent
+        root = self.parent.get_root() if hasattr(self.parent, "get_root") else None
+        return root if isinstance(root, Gtk.Window) else None
 
     def show_dialog(
         self,
@@ -27,30 +39,59 @@ class BaseExporter(GObject.Object):
         callback: Callable[[str], None],
         default_filename: Optional[str] = None,
     ) -> None:
-        """Shows a file chooser dialog."""
-        dialog = Gtk.FileChooserNative(
-            title=title, action=action, transient_for=self.parent
-        )
+        """Shows a modern Gtk.FileDialog for opening or saving a file.
 
-        if action == Gtk.FileChooserAction.SAVE and default_filename:
-            dialog.set_current_name(default_filename)
+        Args:
+            title: Dialog title.
+            action: Gtk.FileChooserAction.OPEN or SAVE.
+            filters: List of Gtk.FileFilter instances.
+            callback: Callback invoked with the selected file path.
+            default_filename: Optional suggested filename for save dialogs.
+        """
+        dialog = Gtk.FileDialog(title=title, modal=True)
 
-        for file_filter in filters:
-            dialog.add_filter(file_filter)
+        if filters:
+            filter_store = Gio.ListStore.new(Gtk.FileFilter)
+            for file_filter in filters:
+                filter_store.append(file_filter)
+            dialog.set_filters(filter_store)
+            dialog.set_default_filter(filters[0])
 
-        def on_response(
-            _dialog: Gtk.FileChooserNative, response_id: int
-        ) -> None:
-            if response_id == Gtk.ResponseType.ACCEPT:
-                file_obj = dialog.get_file()
-                if file_obj:
-                    filepath = file_obj.get_path()
-                    if filepath:
+        parent_win = self._resolve_parent_window()
+
+        if action == Gtk.FileChooserAction.SAVE:
+            if default_filename:
+                dialog.set_initial_name(default_filename)
+
+            def on_save_finish(
+                dlg: Gtk.FileDialog, result: Gio.AsyncResult
+            ) -> None:
+                try:
+                    file_obj = dlg.save_finish(result)
+                    if file_obj and (filepath := file_obj.get_path()):
                         callback(filepath)
-            dialog.destroy()
+                except GLib.Error as err:
+                    if not err.matches(
+                        Gtk.dialog_error_quark(), Gtk.DialogError.DISMISSED
+                    ):
+                        log.error("File save dialog error: %s", err)
 
-        dialog.connect("response", on_response)
-        dialog.show()
+            dialog.save(parent_win, None, on_save_finish)
+        else:
+            def on_open_finish(
+                dlg: Gtk.FileDialog, result: Gio.AsyncResult
+            ) -> None:
+                try:
+                    file_obj = dlg.open_finish(result)
+                    if file_obj and (filepath := file_obj.get_path()):
+                        callback(filepath)
+                except GLib.Error as err:
+                    if not err.matches(
+                        Gtk.dialog_error_quark(), Gtk.DialogError.DISMISSED
+                    ):
+                        log.error("File open dialog error: %s", err)
+
+            dialog.open(parent_win, None, on_open_finish)
 
 
 class ConfigExporter(BaseExporter):
